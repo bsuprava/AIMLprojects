@@ -1,47 +1,55 @@
 # rag_pipeline.py
 
-from retriever import load_vectorstore
 from config import *
+from retriever import get_retriever
 from llama_cpp import Llama
 
-# Load LLM (adjust path to your GGUF model)
-llm = Llama(
-    model_path="models/mistral.gguf",
+
+# Load LLM once
+llm_model = Llama(
+    model_path="models/mistral.gguf",  # adjust path
     n_ctx=2048,
     n_threads=6
 )
 
-vectorstore = load_vectorstore()
-retriever = vectorstore.as_retriever(
-    search_type="similarity",
-    search_kwargs={"k": RETRIEVAL_K}
-)
+retriever = get_retriever()
 
-def generate_answer(query):
 
-    docs = retriever.get_relevant_documents(query)
-    context = "\n\n".join([doc.page_content for doc in docs])
+def rag_policy_answer(
+    query,
+    max_tokens=256,
+    temperature=0.2,
+    top_p=0.95,
+    top_k=50
+):
 
-    prompt = f"""
-You are an HR assistant.
-Answer strictly based on the context below.
-If answer not found, say you do not know.
+    try:
+        retrieved_docs = retriever.get_relevant_documents(query)
 
-Context:
-{context}
+        if not retrieved_docs:
+            return "No relevant policy information found.", []
 
-Question:
-{query}
+        context_list = [doc.page_content for doc in retrieved_docs]
+        context_for_query = "\n\n".join(context_list)
 
-Answer:
-"""
+        user_message = QNA_USER_TEMPLATE.format(
+            context=context_for_query,
+            question=query
+        )
 
-    response = llm(
-        prompt=prompt,
-        max_tokens=300,
-        temperature=0
-    )
+        prompt = QNA_SYSTEM_MESSAGE + "\n" + user_message
 
-    answer = response["choices"][0]["text"]
+        output = llm_model(
+            prompt=prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            top_p=top_p,
+            top_k=top_k
+        )
 
-    return answer, docs
+        response = output["choices"][0]["text"].strip()
+
+        return response, retrieved_docs
+
+    except Exception as e:
+        return f"Error during RAG response: {str(e)}", []

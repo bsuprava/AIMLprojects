@@ -1,17 +1,17 @@
 # evaluation.py
 
-def evaluate_response(query, context_docs, answer):
+def evaluate_response(query, retrieved_docs, response):
 
-    context_text = " ".join([doc.page_content for doc in context_docs])
+    context_text = " ".join([doc.page_content for doc in retrieved_docs])
 
-    grounded_score = 1 if answer.strip() in context_text else 0
+    grounded = 1 if response in context_text else 0
 
-    relevance_score = 1 if any(
-        word.lower() in answer.lower()
+    relevance = 1 if any(
+        word.lower() in response.lower()
         for word in query.split()
     ) else 0
 
     return {
-        "groundedness": grounded_score,
-        "relevance": relevance_score
+        "groundedness": grounded,
+        "relevance": relevance
     }

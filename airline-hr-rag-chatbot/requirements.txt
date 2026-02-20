@@ -1,0 +1,7 @@
+streamlit
+langchain
+chromadb
+sentence-transformers
+llama-cpp-python
+pypdf
+tiktoken
